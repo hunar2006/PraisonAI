@@ -276,10 +276,10 @@ def parse_schedule(expr: str, tz: str | None = None) -> Schedule:
     # Raw numeric seconds
     try:
         seconds = int(expr)
-        if seconds > 0:
-            return Schedule(kind="every", every_seconds=seconds, tz=tz)
     except ValueError:
-        pass
+        seconds = None
+    if seconds is not None:
+        return _interval(seconds, "s", tz)
 
     # Natural-language clock-time / day-of-week expressions:
     #   "at 9am"            → one-shot next 09:00

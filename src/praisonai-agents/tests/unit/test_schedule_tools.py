@@ -221,6 +221,36 @@ class TestScheduleParser:
         assert s.kind == "every"
         assert s.every_seconds == 3600
 
+    @pytest.mark.parametrize("expr", ["0", "00", "000", "-1", "-10", "+0"])
+    def test_parse_non_positive_numeric_seconds_raises(self, expr):
+        from praisonaiagents.scheduler.parser import parse_schedule
+        with pytest.raises(ValueError, match="at least 1 second"):
+            parse_schedule(expr)
+
+    @pytest.mark.parametrize("expr,seconds", [("1", 1), ("09", 9), ("+5", 5)])
+    def test_parse_positive_numeric_seconds_preserved(self, expr, seconds):
+        from praisonaiagents.scheduler.parser import parse_schedule
+        s = parse_schedule(expr)
+        assert s.kind == "every"
+        assert s.every_seconds == seconds
+
+    def test_parse_midnight_clock_preserved(self):
+        from datetime import datetime
+
+        from praisonaiagents.scheduler.parser import parse_schedule
+        s = parse_schedule("00:00")
+        assert s.kind == "at"
+        target = datetime.fromisoformat(s.at)
+        assert (target.hour, target.minute) == (0, 0)
+
+    def test_parse_every_zero_reaches_cron_path(self, monkeypatch):
+        import sys
+
+        from praisonaiagents.scheduler.parser import parse_schedule
+        monkeypatch.setitem(sys.modules, "croniter", None)
+        with pytest.raises(ValueError, match=r"0 0 \* \* \*.*cron engine"):
+            parse_schedule("every 0")
+
     def test_parse_relative_minutes(self):
         from praisonaiagents.scheduler.parser import parse_schedule
         s = parse_schedule("in 20 minutes")
